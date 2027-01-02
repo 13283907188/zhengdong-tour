@@ -12,6 +12,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;strok
 #view,#veil,#loading{position:fixed;inset:0;width:100%;height:100%}
 #view{cursor:grab;touch-action:none}
 #view:active{cursor:grabbing}
+html.androidTouch,.androidTouch body{overscroll-behavior:none}
+.androidTouch #view,.androidTouch #stick{-webkit-touch-callout:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 @media (pointer:coarse){
  body.walking :is(.glass,#hud,#speed,#msg){backdrop-filter:none;background-color:rgba(12,30,35,.68)}
  body.walking #stick div{will-change:transform}
@@ -4782,7 +4784,16 @@ function packSky(){
  else U('skyAtlas',tex);
 }
 let upgrading=false;
-const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+// Let a swipe paint before uploading textures or rebuilding a canopy.
+// Bound the wait so a long pan never starves scene detail.
+let turningUntil=0;
+const nextPaint=()=>new Promise(resolve=>{
+ const until=performance.now()+220;
+ requestAnimationFrame(function wait(now){
+  if(androidTouch&&now<Math.min(turningUntil,until))requestAnimationFrame(wait);
+  else resolve();
+ });
+});
 async function requestFullTextures(){
  if(upgrading||!upgrades.length)return;
  upgrading=true;
@@ -4813,8 +4824,14 @@ async function requestFullTextures(){
 const canvas=$('view');
 let renderer,cam,scene,sky,geoMat,branchMat,farMat,shadowCam,shadowRT,mirrorCam,mirrorRT,ground,treeData,tileIndex,detail=1,light=0,shadowDirty=true,mirrorDirty=true,loaded=false;
 const uniforms={},U=(name,val)=>uniforms[name]={value:val};
-const mobileDevice=matchMedia('(pointer:coarse)').matches||innerWidth<650;
-const basis=(mobileDevice?'#define HANDHELD 1\n':'')+`
+const touchDevice=matchMedia('(pointer:coarse)').matches;
+const mobileDevice=touchDevice||innerWidth<650;
+// Quark on tablets can request a desktop user agent. Do not change iPadOS
+// (including its Mac UA) or desktop mouse handling.
+const androidTouch=touchDevice&&(/Android|HarmonyOS/i.test(navigator.userAgent)||
+ navigator.userAgentData?.platform==='Android'||/^Linux (arm|aarch)/i.test(navigator.platform)||
+ (/Quark/i.test(navigator.userAgent)&&/^Linux/.test(navigator.platform)));
+const basis=(mobileDevice?'#define HANDHELD 1\n':'')+(androidTouch?'#define ANDROID_TOUCH 1\n':'')+`
 uniform sampler2D skyAtlas, grain, aoMap, lake;
 uniform highp sampler2DShadow shadeMap;
 uniform float fine, lakeReady;
@@ -5272,7 +5289,9 @@ void main(){
   float horizon=smoothstep(-.125,.13,r.z+large*.23+gr*.046);
   vec3 reflection=mix(vec3(.014,.043,.043),e,horizon);
   vec3 dir=r+vec3(.008*large,.01*gr,.008*(pat-.5));
-  #ifdef HANDHELD
+  #ifdef ANDROID_TOUCH
+  int steps=mirrorPass>.5?2:(fine>.5?(dist<32.?9:4):3);
+  #elif defined(HANDHELD)
   int steps=mirrorPass>.5?2:(fine>.5?9:4);
   #else
   int steps=mirrorPass>.5?4:(fine>.5?20:8);
@@ -5832,7 +5851,7 @@ function submitScene(camera){
    if(level===2&&d>(aux?16:detail?43:24)||level===1&&d>(aux?135:detail?160:102)){
     mesh.visible=false;continue;
    }
-   const range=d*(detail?1:1.45)*(camera===mirrorCam?2:1);
+   const range=d*(detail?1:1.45)*(camera===mirrorCam?2:1)*(androidTouch?1.25+.9*(1-scale):1);
    const end=range>380?0:range>215?1:range>130?2:range>70?3:range>36?4:range>17?5:6;
    const n=g.userData.ends[end]*3;
    mesh.visible=n!==0;
@@ -5845,7 +5864,8 @@ function pump(){
  while(tasks<(mobileDevice?2:3)&&queue.length){
   const a=queue.shift();if(a.busy||a.obj||!a.near)continue;
   tasks++;a.busy=true;
-  streamTile(a[0]).then(data=>{
+  streamTile(a[0]).then(async data=>{
+   if(androidTouch&&a.rank>30&&performance.now()<turningUntil)await nextPaint();
    if(a.near){a.obj=attach(data,a[0]);dirty=true;scheduled=true;}
   }).catch(err=>console.warn(err)).finally(()=>{a.busy=false;tasks--;pump();});
  }
@@ -5874,12 +5894,12 @@ function adaptResolution(now,ms,active){
   measured=elapsedMs=0;return;
  }
  elapsedMs+=Math.min(ms,180);measured++;
- if(elapsedMs<720||measured<9)return;
+ if(elapsedMs<(androidTouch?420:720)||measured<(androidTouch?6:9))return;
  const mean=elapsedMs/measured;
  const next=clamp(scale+(mean>32?-.15:mean>21?-.075:mean<17.6?.04:0),detail?.64:.68,1);
  elapsedMs=measured=0;
  if(Math.abs(scale-next)>.001){
-  holdUntil=now+(next<scale?550:3200);scale=next;resize();
+  holdUntil=now+(next<scale?(androidTouch?260:550):3200);scale=next;resize();
  }
 }
 function resize(){
@@ -5969,7 +5989,7 @@ function frame(now){
  Pears.season();
  Wildlife.group.visible=false;
  if(shadowDirty||Math.hypot(p.x-shadowCenter.x,p.y-shadowCenter.y)>19)updateShadows();
- Frog.drawShadow();
+ Frog.drawShadow(now);
  const wasWet=seesWater;
  seesWater=waterInView();lastRipple=now;
  cam.getWorldDirection(lookDir);
@@ -6611,10 +6631,16 @@ if(pose.w>.5 && arm>0. && B.z<.676){
   U('localShadow',new T.Vector4(0,0,0,0));
   U('actorDepth',depthTarget.depthTexture);U('actorVP',new T.Matrix4());
  }
- function drawShadow(){
+ let lastShadow=-1;
+ function drawShadow(now){
   const a=uniforms.actor.value;
   a.set(mesh.position.x,mesh.position.y,mesh.position.z,mesh.visible?uni.cover.value:0);
   const center=uniforms.localShadow.value;
+  // Reuse only the shadow map between closely spaced Android swipe frames.
+  // Keep its light matrix and origin together. Never throttle the camera.
+  if(androidTouch&&playing&&now*1000<turningUntil&&now>lastShadow&&now-lastShadow<.032&&
+     center.w>0&&Math.abs(center.x-x)+Math.abs(center.y-y)<.25&&Math.abs(center.z-bodyZ-.72)<.1)return;
+  lastShadow=now;
   center.set(x,y,bodyZ+.72,depthCam.right-.1);
   if(!mesh.visible&&!Life.hasCasters){center.w=0;return;}
   depthCam.position.set(center.x,center.y,center.z).addScaledVector(uniforms.sun.value,32);
@@ -9229,7 +9255,10 @@ function makeStudents({batch,stamp,blob,link,ball,pipe,block,shade,frame,bicycle
   const hip=cycle?.951:.9+(p.runner?.085:.024)*(1-step*step),hy=cycle?-.29:0;
   const torso=local(base,0,hy,hip).multiply(new T.Matrix4().makeRotationX(cycle?-.33:p.runner?-.16:-.045))
    .multiply(new T.Matrix4().makeRotationZ(cycle?0:.082*step));
-  if(cycle)bicycle(base,walk);else blob(shade,base,0,0,.028,.38,.53,1,white);
+  if(cycle){
+   if(androidTouch&&dist>(detail?12:8))stamp(farBike,base);
+   else bicycle(base,walk);
+  }else blob(shade,base,0,0,.028,.38,.53,1,white);
   ell(torso,0,0,.017,.169,.12,.118,pants);
   const width=1+.077*sin(id*3.7);
   torso.scale(V(width,1,1));
@@ -9492,7 +9521,7 @@ const Life=(()=>{
    if(d>60)continue;
    if(d<best&&Math.abs(b.z-bodyZ)<.6){best=d;near=b;}
    // Hysteresis avoids flickering between levels while orbiting a rack.
-   b.close=d<(detail?23:15)+(b.close?3:0);
+   b.close=d<(androidTouch?(detail?12:8):(detail?23:15))+(b.close?3:0);
    if(b.close)bicycle(b.base,0);else stamp(farBike,b.base);
   }
   if(ride){
@@ -10431,7 +10460,7 @@ const places=[
  ['第二教学楼东北门','TEACHING BUILDING 2',173.2,-116.44,139.6,-146,11.75,45]
 ];
 let spot=0,x=0,y=0,z=0,bodyZ=0,yaw=0,pitch=0,playing=false,locked=false,drag=false,last=performance.now(),stickX=0,stickY=0,accel=0,bob=0,msgTimer,dirty=true,seenAt=0,activeName=0,redraw=true;
-const keys=new Set(),chart=$('chart'),plan=$('atlas'),coarse=matchMedia('(pointer:coarse)').matches;
+const keys=new Set(),chart=$('chart'),plan=$('atlas'),coarse=touchDevice;
 let lastRadar=-100,lastClock=performance.now();
 let sprinting=false,stickPointer=null,stickRect=null;
 function setSprint(on){
@@ -10736,6 +10765,67 @@ function start(resuming=false){
 function openMap(){
  pause();if(plan.open)return plan.close();radar();plan.showModal();CampusMap.open();
 }
+function bindCamera(){
+ let px,py,total;
+ function begin(id,p){
+  drag=id;px=p.clientX;py=p.clientY;total=0;
+ }
+ function move(p,touch){
+  const dx=p.clientX-px,dy=p.clientY-py;
+  px=p.clientX;py=p.clientY;total+=Math.abs(dx)+Math.abs(dy);
+  if(androidTouch&&(dx||dy))turningUntil=performance.now()+75;
+  look(dx,dy,touch?.004:.0029);
+ }
+ function end(){
+  drag=false;
+  if(total<4&&!playing)start();
+ }
+ // On Android a pointer can lose capture while its native Touch is still
+ // active. The first canvas contact owns the pan. A distinct token prevents
+ // compatibility pointer events from counting a move twice or ending it.
+ const pan={id:null};
+ canvas.onpointerdown=e=>{
+  if(locked||androidTouch&&drag!==false)return;
+  begin(e.pointerId,e);
+  if(!androidTouch||e.pointerType!=='touch')canvas.setPointerCapture(e.pointerId);
+ };
+ canvas.onpointermove=e=>{if(!locked&&drag===e.pointerId)move(e,e.pointerType==='touch');};
+ canvas.onpointerup=e=>{if(drag===e.pointerId)end();};
+ canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag===e.pointerId)drag=false;};
+ if(!androidTouch)return;
+ document.documentElement.classList.add('androidTouch');
+ function find(list){
+  for(let i=0;i<list.length;i++)if(list[i].identifier===pan.id)return list[i];
+ }
+ function take(p){pan.id=p.identifier;begin(pan,p);}
+ function contact(e){
+  if(locked||gate.open||plan.open)return;
+  if(e.cancelable)e.preventDefault();
+  const owner=drag===pan&&find(e.targetTouches);
+  if(owner&&e.type==='touchstart'&&find(e.changedTouches)){take(owner);return;}
+  if(owner){
+   if(e.type==='touchmove')move(owner,true);
+   return;
+  }
+  if(e.targetTouches.length)take(e.targetTouches[0]);
+ }
+ function release(e){
+  if(drag!==pan||find(e.targetTouches))return;
+  const last=find(e.changedTouches);
+  if(last&&e.type==='touchend')move(last,true);
+  // Re-anchor a remaining finger without jumping across the screen.
+  if(e.targetTouches.length){take(e.targetTouches[0]);return;}
+  if(last&&e.type==='touchend')end();
+  else drag=false;
+ }
+ // Only claim the 3D surface. The stick, map and floating phone keep
+ // their own touch streams, including native scrolling inside the phone.
+ canvas.addEventListener('touchstart',contact,{passive:false});
+ canvas.addEventListener('touchmove',contact,{passive:false});
+ canvas.addEventListener('touchend',release);
+ canvas.addEventListener('touchcancel',release);
+ canvas.addEventListener('contextmenu',e=>e.preventDefault());
+}
 function bind(){
  chart.onload=()=>redraw=true;
  chart.onerror=()=>{chart.onerror=null;chart.src=url('map.webp');};
@@ -10796,12 +10886,20 @@ function bind(){
   if(playing){keys.add(e.code);if(e.code.startsWith('Arrow'))e.preventDefault();}
  });
  window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',pause);
- window.addEventListener('resize',()=>{resetTurn(locked);drag=false;resetStick();resize();dirty=true;});
- let px,py,total=0;
- canvas.onpointerdown=e=>{if(locked)return;drag=e.pointerId;px=e.clientX;py=e.clientY;total=0;canvas.setPointerCapture(drag);};
- canvas.onpointermove=e=>{if(locked||drag!==e.pointerId)return;let dx=e.clientX-px,dy=e.clientY-py;px=e.clientX;py=e.clientY;total+=Math.abs(dx)+Math.abs(dy);look(dx,dy,e.pointerType==='touch'?.004:.0029);};
- canvas.onpointerup=e=>{if(drag!==e.pointerId)return;if(total<4&&!playing)start();drag=false;};
- canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(drag===e.pointerId)drag=false;};
+ bindCamera();
+ let resizeTimer;
+ window.addEventListener('resize',()=>{
+  // Toolbar animation is not a finger release. The portrait gate already
+  // clears controls on a real turn. Avoid rebuilding targets on every tick.
+  if(androidTouch){
+   clearTimeout(resizeTimer);
+   if(gate.open)return;
+   cam.aspect=innerWidth/innerHeight;visitLens();dirty=true;
+   resizeTimer=setTimeout(()=>{if(!gate.open){resize();dirty=true;}},120);
+   return;
+  }
+  resetTurn(locked);drag=false;resetStick();resize();dirty=true;
+ });
  const stick=$('stick');stick.onpointerdown=e=>{
   if(stickPointer!==null||!playing)return;
   stickPointer=e.pointerId;stickRect=stick.getBoundingClientRect();stick.setPointerCapture(e.pointerId);stick.onpointermove(e);
