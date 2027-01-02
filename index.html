@@ -84,7 +84,7 @@ to{transform:translateX(210%)}
 #status{margin:0;font-size:13px;letter-spacing:2px;max-width:78vw;overflow-wrap:anywhere}
 
 
-#hud,#center,#pause,#stick,#sprint,.touch,#pause svg,.walking #location,.walking #start,.walking header .brand,
+#hud,#center,#pause,#stick,.touch,#pause svg,.walking #location,.walking #start,.walking header .brand,
 .walking nav .modes,.walking #quality,.walking.third #center{display:none}
 .walking #veil{opacity:0}
 .walking header{left:auto;right:calc(var(--right) + var(--gap) + 64px)}
@@ -153,26 +153,24 @@ to{transform:translateX(210%)}
 }
 /* Match walk.js: a secondary touchscreen should not enable mobile controls. */
 @media(pointer:coarse){
- :root{--stick:clamp(92px,min(16vw,28vh),126px);--run:clamp(62px,10vw,76px)}
+ :root{--stick:clamp(92px,min(16vw,28vh),126px)}
  .keys,#mini kbd,#viewMode kbd,#weather small{display:none}
  .touch{display:inline}
  #mini{left:auto;right:var(--right)}
  .browse{right:auto;left:var(--left)}
  .walking #mini span{display:none}
  .walking #stick{
-  display:block;position:fixed;left:max(5vw,env(safe-area-inset-left));
-  bottom:calc(var(--bottom) + 1.8vh);width:var(--stick);height:var(--stick);border-radius:50%;
+  display:block;position:fixed;left:max(var(--left),calc(19.5vw - var(--stick) / 2));
+  bottom:max(var(--bottom),calc(22.5vh - var(--stick) / 2));width:var(--stick);height:var(--stick);border-radius:50%;
   background:radial-gradient(circle,#1125292b 35%,#0b262e55);border:1px solid #fff9;
   box-shadow:inset 0 0 0 6px #ffffff0f;touch-action:none
  }
- #stick div{position:absolute;inset:31%;border-radius:50%;background:#fffc;box-shadow:0 3px 9px #10262344;pointer-events:none}
- .walking #sprint{
-  display:flex;flex-direction:column;position:fixed;right:calc(var(--right) + var(--radar) + 12px);bottom:calc(var(--bottom) + 4vh);
-  width:var(--run);height:var(--run);padding:0;gap:2px;border-radius:50%;font-size:12px;line-height:1.25;
-  background:#112b33a6;border:1px solid #ffffff88;touch-action:none
- }
- #sprint svg{width:26px;height:26px}
- .walking #sprint[aria-pressed=true]{color:#182d29;background:#ffe0a0;border-color:#fff4d2;box-shadow:0 0 0 5px #ffdf9640}
+ #stick div{position:absolute;inset:31%;border-radius:50%;background:#fffd;box-shadow:0 3px 9px #10262344;pointer-events:none;display:grid;place-items:center;color:#193431}
+ #stick svg{display:none;pointer-events:none;width:64%;height:64%;stroke-width:2}
+ #stick[data-mode=run] div,#stick[data-mode=lock] div{background:#ffe0a0;box-shadow:0 0 0 4px #ffe0a042,0 3px 9px #10262355}
+ #stick[data-mode=run] div svg:first-child,#stick[data-mode=lock] div svg:last-child{display:block}
+ #stick[data-mode=run] .push{display:block;position:absolute;top:-35%;left:38%;width:24%;height:24%;color:#ffe0a0;filter:drop-shadow(0 1px 2px #132b33)}
+ #stick[data-mode=lock]{border-color:#ffe0a0;box-shadow:inset 0 0 0 5px #ffe0a03d}
 }
 @media(max-width:760px){
  :root{--control:40px;--gap:4px;--radar:clamp(110px,min(21vw,31vh),142px)}
@@ -361,24 +359,31 @@ to{transform:translateX(210%)}
 #kmh{font-size:18px;font-weight:600;min-width:2ch;text-align:right;color:#ffdf99;font-variant-numeric:tabular-nums}
 #speed small{opacity:.84;font-size:11px}
 @media(pointer:coarse){#speed{bottom:calc(var(--bottom) + 52px);padding:4px 11px}#speed i{display:none}#kmh{font-size:15px}}
-@media(pointer:coarse) and (max-width:520px){#speed{bottom:calc(var(--bottom) + 166px)}}
 @media(pointer:coarse){
  :is(#mount,#sit){bottom:calc(var(--bottom) + 7px);padding:10px 15px}#chat{bottom:32%}
- .walking :is(#hop,#bell,#crouch):not([hidden]){
-  position:fixed;display:flex;flex-direction:column;right:calc(var(--right) + var(--radar) + 12px);
-  bottom:calc(var(--bottom) + 4vh + var(--run) + 9px);height:var(--run);width:var(--run);border-radius:50%;
-  padding:0;gap:2px;font-size:12px;line-height:1.25;touch-action:none;background:#112b33a6;border:1px solid #ffffff88
+ .walking{
+  --action:clamp(56px,min(9.5vw,17vh),80px);
+  --thumb-right:max(var(--right),calc(10vw - var(--action) / 2));
+  --thumb-bottom:max(var(--bottom),calc(14vh - var(--action) * .43))
  }
- .walking :is(#bell,#crouch):not([hidden]){right:var(--right);bottom:calc(var(--bottom) + var(--radar) + 6px);width:54px;height:54px}
- :is(#hop,#bell,#crouch) svg{width:26px;height:26px}
- :is(#hop,#bell,#crouch):active{background:#ffe0a0!important;color:#182d29}
+ .walking :is(#hop,#bell,#crouch):not([hidden]){
+  position:fixed;display:flex;right:var(--thumb-right);bottom:calc(var(--thumb-bottom) + var(--action) * .73);
+  height:var(--action);width:var(--action);border-radius:50%;padding:0;touch-action:none;
+  border:1px solid #ffffff91;box-shadow:0 3px 12px #091c242b,inset 0 0 0 3px #ffffff0a
+ }
+ .walking :is(#bell,#crouch):not([hidden]){
+  right:calc(var(--thumb-right) + var(--action) * 1.12);bottom:var(--thumb-bottom);
+  width:calc(var(--action) * .88);height:calc(var(--action) * .88)
+ }
+ :is(#hop,#bell,#crouch) svg{width:58%;height:58%;stroke-width:2.2;pointer-events:none}
+ #bell span,#crouch[aria-pressed=false] svg:last-child,#crouch[aria-pressed=true] svg:first-child{display:none}
+ body.walking :is(#hop,#bell,#crouch):active,body.walking #crouch[aria-pressed=true]{background:#ffe0a0;color:#182d29;border-color:#fff4d2}
 }
-@media(pointer:coarse) and (max-width:520px){:is(#mount,#sit){bottom:calc(var(--bottom) + 120px)}#chat{bottom:42%}}
 
 /* Campus clock */
 #watch{font-variant-numeric:tabular-nums;letter-spacing:.035em;gap:8px}
 #watch svg{color:#ffdda0}
-#watch[aria-expanded=true]{color:#162b30;background:#fff7e6}
+body nav #watch.glass[aria-expanded=true]{color:#162b30;background:#fff7e6}
 #watch[aria-expanded=true] svg{color:#9d642a}
 #timePanel{position:fixed;z-index:7;top:calc(var(--top) + var(--control) + 10px);right:var(--right);width:min(348px,calc(100vw - var(--left) - var(--right)));max-height:calc(100dvh - var(--top) - var(--control) - var(--bottom) - 16px);overflow:auto;touch-action:pan-y;padding:16px 19px 15px;border-radius:21px;border:1px solid #fff3;background:#0a2229ee;backdrop-filter:blur(24px);box-shadow:0 16px 48px #00152244}
 #timePanel:not([hidden])~#msg{opacity:0}
@@ -488,7 +493,7 @@ to{transform:translateX(210%)}
 #phoneShot,#bikeMap{width:100%;border-radius:17px}
 .phoneAction{text-decoration:none;text-align:center;padding:11px;background:#ffe8bf;color:#142f33;border-radius:22px}
 #watch.glass{display:flex;min-width:42px}
-#bell.ringing{background:#ffdfa4;color:#153539}
+body.walking #bell.ringing{background:#ffdfa4;color:#153539}
 @media(max-width:960px),(pointer:coarse){#watch kbd{display:none}}
 @media(max-width:560px){#phone{margin:auto;inset:0}#watch.glass{min-width:42px}#watchText{font-size:12px}}
 @media(max-height:610px) and (orientation:landscape){
@@ -567,8 +572,8 @@ to{transform:translateX(210%)}
 #rotateFull:not([hidden]){background:#fffaec;color:#173331;border-radius:26px;font-size:16px;font-weight:600;padding:12px 26px}
 #rotateFull[hidden]{display:none}
 @media(pointer:coarse) and (orientation:landscape){
- .walking.onPhone #msg{left:auto;right:var(--right);max-width:46vw;transform:none}
- .walking.onPhone #chat{left:62%;bottom:48%;max-width:29vw;white-space:normal}
+ .walking.onPhone #msg{max-width:35vw;left:46%}
+ .walking.onPhone #chat{left:46%;bottom:48%;max-width:32vw;white-space:normal}
 }
 
 @media(pointer:coarse) and (orientation:landscape) and (max-height:610px){
@@ -578,6 +583,25 @@ to{transform:translateX(210%)}
  .walking #apps i svg{width:23px;height:23px}
  .walking #phoneBody{padding:4px 8px}
  .walking #phone .timeChoices button,.walking #phone .timeFoot button{font-size:12px}
+}
+
+/* Roaming only. Keep the full toolbar available on the start and pause screens. */
+.walking #weather{display:none}
+@media not all and (pointer:coarse){
+ body.walking :is(#tools,#full,#pause){display:none}
+ body.walking header{right:var(--right)}
+}
+@media(pointer:coarse){
+ body.walking{--radar:clamp(90px,min(18vw,29vh),170px)}
+ .walking #mini{left:var(--left);right:auto;top:var(--top);bottom:auto}
+ body.walking #hud{
+  left:calc(var(--left) + var(--radar) + 6px);
+  max-width:calc(100vw - var(--left) - var(--right) - var(--radar) - 100px - 4 * (var(--control) + var(--gap)))
+ }
+}
+@media(pointer:coarse) and (max-width:599px){
+ body.walking #hud{left:var(--left);top:calc(var(--top) + var(--radar) + 3px);max-width:var(--radar);height:27px;justify-content:center}
+ body.walking #hud svg{display:none}
 }
 
 #loading .line:before{animation:none;width:var(--progress,0%);transition:width .3s}
@@ -628,7 +652,7 @@ to{transform:translateX(210%)}
 <div id="location"><div class="over"><i></i> <span id="english">UNIVERSITY LIBRARY</span></div>
 <h1 id="name">图书馆</h1><div class="browse"><button id="prev" aria-label="上一站"><svg><use href="#arrow"/></svg></button><span id="number">01</span><i></i>13<button id="next" aria-label="下一站"><svg><use href="#arrow"/></svg></button></div></div>
 <div id="start"><button class="primary" id="go">开始漫游<svg><use href="#arrow"/></svg></button>
-<div class="help"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动　·　鼠标转向　·　V 视角　·　Shift 加速　·　C 蹲下　·　E 坐下或起身　·　P 手机　·　空格 跳跃　·　F 骑车　·　Esc 暂停</span><span class="touch">摇杆移动 · 滑动转向 · 点按蹲下、跳跃或奔跑 · 靠近座椅坐下 · 靠近单车骑行</span></div></div>
+<div class="help"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动　·　鼠标转向　·　V 视角　·　Shift 加速　·　C 蹲下　·　E 坐下或起身　·　P 手机　·　空格 跳跃　·　F 骑车　·　Esc 暂停</span><span class="touch">轻推走路 · 拉远奔跑 · 向上拉出外圈锁定，轻触摇杆停止 · 滑动转向</span></div></div>
 <dialog id="phone" aria-label="校园手机">
  <div id="phoneScreen" data-app="home">
   <div class="phoneBar"><span id="phoneStatus">郑东校区</span><i aria-hidden="true"></i><div aria-hidden="true"><svg viewBox="0 0 40 16"><path stroke-width="2.5" d="M2 13v-2m4 2V8m4 5V5m4 8V2"/><rect x="19" y="3" width="17" height="10" rx="3"/><path d="M39 7v2"/><rect x="21" y="5" width="12" height="6" rx="1" fill="currentColor" stroke="none"/></svg></div></div>
@@ -694,11 +718,22 @@ to{transform:translateX(210%)}
 </section>
 <button id="mini" title="打开校园地图 (M)"><div id="ring"><canvas width="300" height="300" id="radar"></canvas><b>N</b></div><span><svg><use href="#map"/></svg>校园地图 <kbd>M</kbd></span></button>
 <div id="hud"><svg><use href="#pin"/></svg><span id="here"></span></div><button class="glass" id="pause" aria-label="暂停"><svg viewBox="0 0 24 24"><path stroke-width="3" d="M8 5v14m8-14v14"/></svg><span>暂停</span></button>
-<button id="hop" class="glass"><svg viewBox="0 0 24 24"><path d="M5 11 12 4 19 11M12 4V17M5 21H19"/></svg><span>跳跃</span></button><button id="sprint" class="glass" aria-label="奔跑" aria-pressed="false"><svg><use href="#runner"/></svg><span>奔跑</span></button>
+<button id="hop" class="glass" aria-label="跳跃"><svg aria-hidden="true" viewBox="0 0 32 32">
+ <circle cx="17" cy="6" r="2.6"/><path d="m5 6 5 6 6-1 6 1 5-8M16 11l-2 8 7-3 5 6M14 19l-4 7-7-3"/>
+</svg></button>
 <button id="bell" class="glass" hidden aria-label="按铃提醒"><svg viewBox="0 0 24 24"><path d="M3 17h18M5 17v-5a7 7 0 0 1 14 0v5m-9 3h4M12 5V3m7 6 3-3M7 12a5 5 0 0 1 3-4"/></svg><span>车铃</span></button>
 <div id="speed" hidden><span id="kmh">0</span><small>km/h</small><i></i><span class="keys">B 响铃　C 回正</span></div>
-<button id="sit" hidden>坐下</button><button id="crouch" class="glass" hidden>蹲下</button>
-<button id="mount" hidden>骑车</button><div id="chat" role="status" hidden></div><div id="center"></div><div id="stick"><div></div></div>
+<button id="sit" hidden>坐下</button><button id="crouch" class="glass" hidden aria-label="蹲下" aria-pressed="false">
+ <svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="20" cy="7" r="2.6"/><path d="m10 19 5-8 5 5 6 1M15 11l-7 1-3 6m5 1 10 1-6 7h7"/></svg>
+ <svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="5" r="2.5"/><path d="m7 17 4-7h10l4 7M16 10v8m-5 10 5-10 5 10"/></svg>
+</button>
+<button id="mount" hidden>骑车</button><div id="chat" role="status" hidden></div><div id="center"></div><div id="stick" aria-label="移动摇杆，向前拉远锁定奔跑，轻触停止" role="group">
+ <div aria-hidden="true">
+  <svg><use href="#runner"/></svg>
+  <svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>
+ </div>
+ <svg class="push" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 18 7-6 7 6M5 11l7-6 7 6"/></svg>
+</div>
 <div id="loading"><div class="brand"><svg><use href="#logo"/></svg><div>河南财经政法大学<small>郑东校区　 /　虚拟漫游</small></div></div><div class="line"></div><p id="status" role="status">正在连接校园场景</p><button id="retryLoad" hidden>重新加载</button></div>
 <dialog id="landscapeGate" aria-labelledby="rotateTitle" aria-describedby="rotateHint">
  <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -7340,14 +7375,16 @@ const Posture=(()=>{
  }
  function crouch(){
   if(!playing||Life.riding||Hop.active||seat)return;
-  crouched=!crouched;idle=0;setSprint(false);
+  crouched=!crouched;idle=0;
+  if(stickPointer===null)resetStick();
+  else moveStick(stickX,stickY,'walk');
  }
  function use(){
   if(!playing||Life.riding||Hop.active)return;
   if(seated){seated=false;return;}
   const next=closest();
   if(!next)return;
-  seat=next;seated=true;crouched=false;idle=0;setSprint(false);
+  seat=next;seated=true;crouched=false;idle=0;resetStick();
   resetTurn();yaw=seat.az;pitch=clamp(pitch,-.42,.18);redraw=true;
  }
  function step(dt,moving){
@@ -7368,7 +7405,10 @@ const Posture=(()=>{
   if(button.textContent!==label)button.textContent=label;
   low.hidden=Life.riding||!!seat||Hop.active;
   const action=crouched?'站起':'蹲下';
-  if(low.textContent!==action)low.textContent=action;
+  if(low.getAttribute('aria-label')!==action){
+   low.setAttribute('aria-label',action);
+   low.setAttribute('aria-pressed',String(crouched));
+  }
  }
  const ease=t=>t*t*(3-2*t);
  return {reset,step,prompts,crouch,use,get seat(){return seat;},get low(){return crouched;},
@@ -7979,15 +8019,12 @@ const Phone=(()=>{
   phone.removeAttribute('style');
   if(!playing||!phone.open)return;
   const top=Math.ceil($('watch').getBoundingClientRect().bottom)+7;
-  const stick=$('stick').getBoundingClientRect();
   const short=innerHeight<=610&&innerWidth>innerHeight;
-  const bottom=stick.width?stick.top-10:innerHeight-12;
-  const width=Math.min(short?365:300,innerWidth*(stick.width ? .32 : .40));
+  // Keep the center clear and reserve the lower right for jump and crouch.
+  const bottom=coarse?Math.min(innerHeight*.64,$('hop').getBoundingClientRect().top||innerHeight)-8:innerHeight-12;
+  const width=Math.min(short?365:300,innerWidth*(coarse ? .32 : .40));
   const scale=Math.min(1,width/(short?324:276));
   phone.style.cssText='top:'+top+'px;width:'+width/scale+'px;height:'+Math.min(560,(bottom-top)/scale)+'px;transform:scale('+scale+')';
-  if(stick.width){
-   phone.style.left='var(--left)';phone.style.right='auto';phone.style.transformOrigin='top left';
-  }
  }
  function draggable(){
   const bar=$('phoneNav');
@@ -8047,7 +8084,7 @@ const Phone=(()=>{
   }
   if(!riding)dot(u,v,'#ff983f');dot(x,y,'#2991ef');
   $('bikeInfo').textContent=riding?'正在骑行':'最近的单车在'+bearing+'侧约 '+Math.round(dist(target))+' 米';
-  $('bikeTips').textContent=riding?(coarse?'摇杆下拉刹车，停稳后持续下拉倒车。点跳跃腾空。':'A/D 转向，S 刹车，停稳后长按倒车，空格腾跃，B 响铃，C 回正，F 下车。'):'地图上方为北，蓝点是你，橙点是车。靠近后'+(coarse?'点骑车。':'按 F 骑车。');
+  $('bikeTips').textContent=riding?(coarse?'摇杆向前推远加速，下拉刹车，停稳后持续下拉倒车。':'A/D 转向，S 刹车，停稳后长按倒车，空格腾跃，B 响铃，C 回正，F 下车。'):'地图上方为北，蓝点是你，橙点是车。靠近后'+(coarse?'点骑车。':'按 F 骑车。');
   $('findBike').textContent=riding?'回到漫游':'朝向这辆单车';
   $('findBike').onclick=()=>{if(!riding){resetTurn();yaw=angle;pitch=-.09;dirty=redraw=true;}close();};
  }
@@ -9469,7 +9506,9 @@ const Life=(()=>{
   CampusRoutine.build(lanes,people);
   $('mount').onclick=action;
   $('sit').onclick=Posture.use;
-  $('crouch').onclick=Posture.crouch;
+  // A second finger may not produce a click while the stick is held.
+  $('crouch').onpointerdown=e=>{if(!e.button){e.preventDefault();Posture.crouch();}};
+  $('crouch').onclick=e=>{if(e.detail===0)Posture.crouch();};
   $('bell').onpointerdown=e=>{e.preventDefault();ring();};
   $('bell').onclick=e=>{if(e.detail===0)ring();};
   $('hop').onpointerdown=e=>{e.preventDefault();Hop.start();};
@@ -9559,7 +9598,7 @@ const Life=(()=>{
  function release(){
   if(!ride)return;
   Trails.forget(ride);
-  Object.assign(ride,{a:x,b:y,z:bodyZ,az:course,close:true,base:frame(x,y,bodyZ,course)});ride=null;stop();setSprint(false);
+  Object.assign(ride,{a:x,b:y,z:bodyZ,az:course,close:true,base:frame(x,y,bodyZ,course)});ride=null;stop();resetStick();
  }
  function action(){
   if(!playing||Hop.active||Posture.seat||Posture.low)return;
@@ -9579,8 +9618,8 @@ const Life=(()=>{
   }
   ride=near;course=yaw;x=ride.a;y=ride.b;bodyZ=ride.z;spin=pedalAngle=speed=0;
   if(!Roam.third)Roam.toggle();
-  pitch=-.13;setSprint(false);Footsteps.cue('bell',.47,0);
-  note(coarse?'下拉刹车，持续下拉倒车 · 点跳跃腾空':'A/D 转向 · S 刹车，停稳后长按倒车 · 空格腾跃 · F 下车');
+  pitch=-.13;resetStick();Footsteps.cue('bell',.47,0);
+  note(coarse?'向前推远加速 · 下拉刹车，持续下拉倒车':'A/D 转向 · S 刹车，停稳后长按倒车 · 空格腾跃 · F 下车');
  }
  function stop(){reverseHold=0;speed=steering=lean=0;bellUntil=0;if(handles)steer(0,0);Footsteps.cycle(0,false,false);}
  function drive(dt,dir,side,fast){
@@ -10462,12 +10501,8 @@ const places=[
 let spot=0,x=0,y=0,z=0,bodyZ=0,yaw=0,pitch=0,playing=false,locked=false,drag=false,last=performance.now(),stickX=0,stickY=0,accel=0,bob=0,msgTimer,dirty=true,seenAt=0,activeName=0,redraw=true;
 const keys=new Set(),chart=$('chart'),plan=$('atlas'),coarse=touchDevice;
 let lastRadar=-100,lastClock=performance.now();
-let sprinting=false,stickPointer=null,stickRect=null;
-function setSprint(on){
- sprinting=on;
- $('sprint').setAttribute('aria-pressed',String(on));
- $('sprint').querySelector('span').textContent=Life.riding?(on?'加速中':'加速'):(on?'奔跑中':'奔跑');
-}
+const lockMessage='已锁定奔跑 · 轻触摇杆停止';
+let stickMode='idle',stickPointer=null,stickRect=null;
 const gate=$('landscapeGate'),portrait=matchMedia('(orientation:portrait)');
 let enterLandscape=null;
 function bindFullscreen(){
@@ -10482,7 +10517,7 @@ function bindFullscreen(){
   if(portrait.matches){
    if(!gate.open){
     keys.clear();resetStick();resetTurn();drag=false;
-    if(playing){setSprint(false);Footsteps.pause();}
+    if(playing)Footsteps.pause();
     gate.showModal();
    }
   }else if(gate.open){
@@ -10698,7 +10733,7 @@ function loop(now){
  const dt=clamp((now-last)*.001,0,.08);last=now;
  CampusTime.step(clamp((now-lastClock)*.001,0,.5));lastClock=now;
  advanceTurn(dt);
- const oldX=x,oldY=y,running=!Posture.low&&(sprinting||keys.has('ShiftLeft')||keys.has('ShiftRight'));
+ const oldX=x,oldY=y,running=!Posture.low&&(stickMode==='run'||stickMode==='lock'||keys.has('ShiftLeft')||keys.has('ShiftRight'));
  if(playing){
   const back=keys.has('KeyS')||keys.has('ArrowDown');
   const dir=Life.riding&&back?-1:Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(back)-stickY;
@@ -10726,11 +10761,58 @@ function loop(now){
  }
  requestAnimationFrame(loop);
 }
-function resetStick(){
- stickPointer=null;stickX=stickY=0;
- $('stick').firstElementChild.style.transform='';
+function moveStick(dx,dy,mode){
+ const stick=$('stick');
+ stickX=dx;stickY=dy;
+ if(mode!==stickMode){
+  if(stickMode==='lock'&&$('msg').textContent===lockMessage)$('msg').classList.remove('show');
+  stickMode=mode;
+  stick.dataset.mode=mode;
+ }
+ // The thumb spans 38% of the pad. Moving 81% of its own width keeps it inside the rim.
+ stick.firstElementChild.style.transform=mode==='idle'?'':'translate('+dx*81+'%,'+dy*81+'%)';
 }
-function clear(){Hop.reset();resetTurn();keys.clear();resetStick();setSprint(false);drag=false;}
+function resetStick(){
+ stickPointer=stickRect=null;
+ moveStick(0,0,'idle');
+}
+function bindStick(){
+ const stick=$('stick');
+ // Own this gesture from its start. A fast flick must not consume the next tap.
+ stick.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();},{passive:false});
+ stick.onpointerdown=e=>{
+  if(stickPointer!==null||!playing||e.button!==0)return;
+  const stopping=stickMode==='lock';
+  stickPointer=e.pointerId;stickRect=stick.getBoundingClientRect();
+  stick.setPointerCapture(e.pointerId);
+  if(stopping)moveStick(0,0,'idle');
+  else stick.onpointermove(e);
+ };
+ stick.onpointermove=e=>{
+  if(stickPointer!==e.pointerId)return;
+  // Distances are fractions of the pad diameter, including travel past its edge.
+  const r=stickRect,dx=(e.clientX-r.left)/r.width-.5,dy=(e.clientY-r.top)/r.height-.5;
+  const distance=Math.hypot(dx,dy);
+  if(distance<.045){moveStick(0,0,'idle');return;}
+  const wasFast=stickMode==='run'||stickMode==='lock';
+  const fast=!Posture.low&&distance>=(wasFast ? .36 : .44);
+  const lock=fast&&!Life.riding&&-dy>.8*distance&&distance>=(stickMode==='lock' ? .70 : .82);
+  const scale=Math.max(.31,distance);
+  moveStick(dx/scale,dy/scale,lock?'lock':fast?'run':'walk');
+ };
+ stick.onpointerup=e=>{
+  if(stickPointer!==e.pointerId)return;
+  if(stickMode!=='lock'){resetStick();return;}
+  // Only a deliberate release latches forward motion. Camera swipes steer it.
+  stickPointer=stickRect=null;
+  moveStick(0,-1,'lock');
+  note(lockMessage);
+ };
+ stick.onpointercancel=stick.onlostpointercapture=e=>{
+  if(stickPointer===e.pointerId)resetStick();
+ };
+}
+function clear(){Hop.reset();resetTurn();keys.clear();resetStick();drag=false;}
 function pause(){Phone.close(false);Life.stop();
  clear();Footsteps.pause();Weather.close();if(document.pointerLockElement)document.exitPointerLock();
  if(!playing)return;
@@ -10843,9 +10925,6 @@ function bind(){
  CampusTime.init();Phone.init();
  $('quality').onclick=()=>{detail=1-detail;if(detail){requestFullTextures();upgradeCrowns();}scale=1;$('quality').lastElementChild.textContent=detail?'高清':'流畅';resize();updateTiles(true);dirty=shadowDirty=true;note(detail?'高清画质':'流畅画质');};
  bindFullscreen();
- // A second finger does not always produce a click while the joystick is held.
- $('sprint').onpointerdown=e=>{if(playing&&e.button===0)setSprint(!sprinting);};
- $('sprint').onclick=e=>{if(playing&&e.detail===0)setSprint(!sprinting);};
  document.addEventListener('pointerlockchange',()=>{
   locked=document.pointerLockElement===canvas;drag=false;resetTurn(locked);
   if($('phone').open){
@@ -10900,20 +10979,7 @@ function bind(){
   }
   resetTurn(locked);drag=false;resetStick();resize();dirty=true;
  });
- const stick=$('stick');stick.onpointerdown=e=>{
-  if(stickPointer!==null||!playing)return;
-  stickPointer=e.pointerId;stickRect=stick.getBoundingClientRect();stick.setPointerCapture(e.pointerId);stick.onpointermove(e);
- };
- stick.onpointermove=e=>{
-  if(stickPointer!==e.pointerId)return;
-  const r=stickRect,limit=r.width*.31;
-  const dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,n=Math.max(limit,Math.hypot(dx,dy));
-  stickX=dx/n;stickY=dy/n;
-  stick.firstElementChild.style.transform='translate('+stickX*limit+'px,'+stickY*limit+'px)';
- };
- stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
-  if(stickPointer===e.pointerId)resetStick();
- };
+ bindStick();
 }
 (async()=>{
  try{
